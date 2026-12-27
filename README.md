@@ -9,7 +9,7 @@ composer require jdz/dump
 ```
 
 ## Requirements
-- PHP 8.2 or higher (tested on PHP 8.2 to 8.6)
+- PHP 8.5 or higher (tested on 8.5 and 8.6); on PHP 8.2 to 8.4, use the 1.1 line (`^1.1`)
 
 ## Usage
 
@@ -63,8 +63,11 @@ $dump = new Dump('/path/to/missing.txt');
 $dump->read(); // null
 ```
 
-A path that exists but cannot be read (a directory, no permission) reads as `''`, with
-PHP's warning. 2.0.0 will throw instead (see [UPGRADE.md](UPGRADE.md)).
+### Errors
+
+`write()`, `read()` and `delete()` throw a `\RuntimeException` with PHP's reason when they fail (a
+missing folder, a directory, no permission). A missing file is not an error: `read()` returns `null`,
+`delete()` does nothing.
 
 ## Testing
 
@@ -78,7 +81,7 @@ Tests fail on any PHP deprecation.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md); [UPGRADE.md](UPGRADE.md) lists what 2.0.0 changes.
+See [CHANGELOG.md](CHANGELOG.md); [UPGRADE.md](UPGRADE.md) shows how to move from 1.x to 2.0.0.
 
 ## License
 

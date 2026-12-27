@@ -2,6 +2,18 @@
 
 All notable changes to `jdz/dump`. Versions follow [semantic versioning](https://semver.org/).
 
+## 2.0.0 — 2026-12-27
+
+PHP >= 8.5, tested on 8.5 and 8.6. The 1.1 line stays open for fixes on PHP 8.2 to 8.4. How to move:
+[UPGRADE.md](UPGRADE.md).
+
+- **Changed**: a failure throws a `\RuntimeException` with PHP's reason. `write()` and `delete()` went on
+  after a warning, `read()` returned `''`.
+- **Changed**: `write()` and `delete()` declare `: static`.
+- **Fixed**: a file created or deleted by another process is seen at once; PHP's remembered answer was
+  used.
+- `declare(strict_types=1)`; PHPUnit 13.
+
 ## 1.1.0 — 2026-12-20
 
 PHP 8.2 to 8.6 compatibility; still `php >=8.2`. Read [UPGRADE.md](UPGRADE.md) for what 2.0.0 changes.

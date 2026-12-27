@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JDZ\Utils\Tests;
 
-use PHPUnit\Framework\TestCase;
 use JDZ\Utils\Dump;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
 
 /**
  * A stream wrapper over a plain file that records the flock() operations asked of it.
@@ -48,6 +51,12 @@ class LockRecordingStream
     public function stream_write(string $data): int
     {
         return (int) fwrite($this->handle, $data);
+    }
+
+    /** Without it, PHP 8.6 reports the write as failed. */
+    public function stream_flush(): bool
+    {
+        return fflush($this->handle);
     }
 
     public function stream_read(int $count): string|false
@@ -219,25 +228,51 @@ class DumpTest extends TestCase
     }
 
     /**
-     * A path that exists but cannot be read as a file (a directory) reads as '', with
-     * PHP's warning, as before; a missing file stays null.
+     * 2.0.0: an error is thrown. A read error gave '', a failed write or delete went
+     * unnoticed but for PHP's warning.
+     *
+     * @param \Closure(Dump): mixed $call
      */
-    public function testReadOnAnUnreadablePathIsAnEmptyString(): void
+    #[DataProvider('failures')]
+    public function testAFailureIsThrown(\Closure $call, string $message): void
     {
-        $warnings = [];
-        set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-            return true;
-        });
+        // a directory: it exists, and cannot be read, written or deleted as a file
+        $directory = $this->tempFile;
+        mkdir($directory);
 
         try {
-            $result = (new Dump(sys_get_temp_dir()))->read();
+            $call(new Dump($directory));
+            $this->fail('An error was expected.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringStartsWith($message . ' ' . $directory . ': ', $e->getMessage());
+            // PHP's own reason, not the fallback
+            $this->assertStringNotContainsString('unknown reason', $e->getMessage());
         } finally {
-            restore_error_handler();
+            rmdir($directory);
         }
+    }
 
-        $this->assertSame('', $result);
-        $this->assertNotEmpty($warnings);
+    public static function failures(): array
+    {
+        return [
+            'read' => [static fn(Dump $dump) => $dump->read(), 'Cannot read'],
+            'write' => [static fn(Dump $dump) => $dump->write('line'), 'Cannot write to'],
+            'delete' => [static fn(Dump $dump) => $dump->delete(), 'Cannot delete'],
+        ];
+    }
+
+    public function testAMissingFolderIsAnErrorWhenWriting(): void
+    {
+        $this->expectException(\RuntimeException::class);
+
+        (new Dump($this->tempFile . '/missing/log.txt'))->write('line');
+    }
+
+    public function testAnEmptyFileReadsAsAnEmptyString(): void
+    {
+        touch($this->tempFile);
+
+        $this->assertSame('', (new Dump($this->tempFile))->read());
     }
 
     public function testFluentChaining(): void
